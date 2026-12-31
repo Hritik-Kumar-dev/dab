@@ -3,179 +3,200 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>dab: cut, shrink and convert video without typing commands</title>
-<meta name="description" content="A free desktop and terminal app for quick video and audio jobs, built on smear and FFmpeg.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2C12 2 5 10.5 5 15a7 7 0 0 0 14 0c0-4.5-7-13-7-13z' fill='%23b50d2b'/%3E%3C/svg%3E">
+<title>dab: video jobs without the FFmpeg command</title>
+<meta name="description" content="Shrink, cut and convert video with a click. A free desktop and terminal app built on smear and FFmpeg.">
+<meta property="og:title" content="dab: video jobs without the FFmpeg command">
+<meta property="og:description" content="Shrink, cut and convert video with a click. Free and open source.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2C12 2 5 10.5 5 15a7 7 0 0 0 14 0c0-4.5-7-13-7-13z' fill='%23a90718'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 <style>
-:root{--blood:#b50d2b;--deep:#6d0419;--ink:#24060d;--paper:#f3f5f7;--plasma:#f7dde1;--line:#d8dde3}
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--paper);color:var(--ink);font:400 1.075rem/1.6 "Bricolage Grotesque",system-ui,sans-serif;overflow-x:hidden}
-a{color:inherit}
-a:focus-visible,button:focus-visible{outline:3px solid #ffb3bf;outline-offset:3px}
-.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
-h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.02;text-wrap:balance}
-h2{font-size:clamp(2rem,4.5vw,3.1rem);margin-bottom:1.2rem}
+.hero{display:grid;grid-template-columns:1.08fr .92fr;gap:64px;align-items:center;min-height:max(100svh,720px);padding-top:120px;padding-bottom:60px;position:relative}
+.hero .copy{position:relative;z-index:4}
+.hero h1{font-size:clamp(3rem,5.6vw,5rem)}
+.hero .lead{margin-top:1.6rem}
+.hero .window{width:100%;max-width:470px;justify-self:end;position:relative;z-index:1}
+.hero .top-nav{position:absolute}
+.header nav{position:absolute;left:0;right:0;top:0}
 
-/* the red pool at the top, with its drips */
-.pool{background:var(--blood);color:#fff;position:relative}
-nav{display:flex;justify-content:space-between;align-items:center;padding-top:22px;padding-bottom:22px}
-.logo{display:flex;gap:8px;align-items:center;font-weight:800;font-size:1.6rem;text-decoration:none}
-.logo svg{width:20px;height:24px;fill:#fff}
-nav .links{display:flex;gap:26px}
-nav .links a{text-decoration:none}
-nav .links a:hover{text-decoration:underline}
-.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center;padding-top:48px;padding-bottom:40px}
-h1{font-size:clamp(2.7rem,6.6vw,5.2rem)}
-.hero p{font-size:1.25rem;max-width:30rem;margin:1.4rem 0 2rem;color:#ffe3e7}
-.buttons{display:flex;gap:14px;flex-wrap:wrap}
-.button{display:inline-block;padding:14px 26px;border-radius:999px;text-decoration:none;font-weight:600;border:2px solid #fff}
-.button.solid{background:#fff;color:var(--deep)}
-.button:hover{background:var(--ink);border-color:var(--ink);color:#fff}
-.shot{display:block;width:100%;max-width:440px;height:auto;justify-self:center;border-radius:16px;box-shadow:0 30px 60px -18px rgba(36,6,13,.6);position:relative;z-index:2;margin-bottom:-150px}
-.drips{position:absolute;left:0;top:100%;width:100%;height:120px;pointer-events:none;display:block}
-.drop{position:absolute;top:calc(100% + 40px);width:14px;height:19px;fill:var(--blood);opacity:0;animation:fall 4.8s cubic-bezier(.55,0,1,.45) infinite;pointer-events:none}
-@keyframes fall{0%{transform:translateY(0) scale(.3);opacity:0}12%{opacity:1;transform:translateY(6px) scale(1)}55%{opacity:1;transform:translateY(300px) scale(.9,1.25)}62%,100%{opacity:0;transform:translateY(320px) scale(1.6,.2)}}
-@media (prefers-reduced-motion:reduce){.drop{animation:none;opacity:1}}
+.uses{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;margin-top:56px;align-items:start}
+.uses ul{list-style:none}
+.uses li button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);cursor:pointer;
+  font:800 clamp(1.3rem,2.3vw,1.85rem)/1.2 var(--display);letter-spacing:-.02em;color:#a5939a;padding:22px 0}
+.uses li button:hover{color:var(--ink)}
+.uses li button[aria-pressed=true]{color:var(--ink);border-bottom:3px solid var(--blood);padding-bottom:20px}
+.answer{position:sticky;top:28px;background:#fff;border-radius:18px;padding:32px;box-shadow:0 30px 60px -40px rgba(70,0,12,.5)}
+.answer h3{font-size:2rem}
+.answer p{margin:.6rem 0 1.6rem;color:var(--mute);min-height:3.2em}
+.answer .vs{font-weight:600;margin-bottom:.5rem}
+.answer pre{background:#f4eeed;border-radius:10px;padding:14px 16px;font-size:.82rem;color:#5d4a4d;min-height:8.2em}
 
-section.wrap{padding-top:100px}
-#does.wrap{padding-top:220px}
-.jobs{display:grid;grid-template-columns:repeat(2,1fr);column-gap:56px;list-style:none}
-.jobs li{display:flex;gap:14px;padding:18px 0;border-top:1px solid var(--line)}
-.jobs svg{flex:none;width:14px;height:19px;margin-top:5px;fill:var(--blood)}
-.jobs strong{display:block;font-size:1.2rem;line-height:1.35}
+.steps{display:grid;grid-template-columns:.8fr 1.2fr;gap:64px;margin-top:48px;align-items:center}
+.steps ol{list-style:none;counter-reset:s}
+.steps li button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:14px;padding:20px 22px;cursor:pointer;font:inherit;color:var(--ink)}
+.steps li button strong{display:block;font-size:1.4rem;letter-spacing:-.02em}
+.steps li button strong::before{counter-increment:s;content:counter(s) ". ";color:var(--blood)}
+.steps li button span{color:var(--mute)}
+.steps li button[aria-pressed=true]{background:#fff;box-shadow:0 20px 40px -30px rgba(70,0,12,.55)}
+.stage{justify-self:center;width:100%;max-width:520px;aspect-ratio:660/720}
 
-.split{display:grid;grid-template-columns:.9fr 1.1fr;gap:56px;align-items:center}
-.split img{width:100%;height:auto;border-radius:16px;border:1px solid var(--line)}
-ul.plain{list-style:none}
-ul.plain li{margin-bottom:.8rem}
+.term{margin-top:48px;background:#120609;border-radius:16px;overflow:hidden;box-shadow:0 50px 90px -45px rgba(70,0,12,.8);
+  font:400 .95rem/1.5 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;color:#f1e3e5}
+.term .bar{display:flex;gap:8px;align-items:center;padding:12px 16px;background:#24101479;border-bottom:1px solid #3a2025}
+.term .bar i{width:11px;height:11px;border-radius:50%;background:#6a3b43}
+.term .bar i:first-child{background:#e2384d}
+.term .bar span{margin-left:10px;color:#b7989e;font-size:.85rem}
+.term .body{padding:22px;display:grid;gap:16px}
+.term .line{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:start}
+.term .choices{display:flex;flex-wrap:wrap;gap:8px}
+.term button{font:inherit;border:0;background:#3a2a2e;color:#f1e3e5;padding:2px 10px;cursor:pointer}
+.term button:hover{background:#55383e}
+.term button[aria-pressed=true],.term .run{background:#4fd17f;color:#06150c;font-weight:700}
+.term .run{justify-self:start;margin-left:100px;padding:4px 18px}
+.term .out{border:1px solid #4a2b31;padding:12px 14px;min-height:3.6em;color:#7be6a3}
+.note{margin-top:14px;color:var(--mute);font-size:.95rem}
 
-.speed{background:var(--ink);color:#fff;margin-top:100px;padding:80px 0}
-.speed p{max-width:40rem;color:#e9cdd2}
-table{width:100%;border-collapse:collapse;margin:2rem 0 1rem;font-variant-numeric:tabular-nums}
-th,td{text-align:left;padding:14px 8px;border-bottom:1px solid #4a1b25}
-th{font-weight:600;color:#e9cdd2}
-td.win{font-weight:800;color:#ff8294}
-.speed small{color:#c9a3aa;display:block;max-width:44rem}
+.end{text-align:center}
+.end .lead{margin:1.4rem auto 0}
+.end .row{justify-content:center}
 
-.os{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
-.os div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;min-width:0}
-pre.clone{margin-bottom:20px}
-h3{font-size:1.4rem;margin-bottom:.8rem}
-pre{background:var(--plasma);border-radius:8px;padding:12px;font-size:.85rem;overflow-x:auto;line-height:1.7}
-
-footer{margin-top:110px;background:var(--blood);color:#fff;padding:48px 0}
-footer p{max-width:44rem;margin-bottom:.6rem}
-
-@media (max-width:820px){
- .hero,.split{grid-template-columns:1fr}
- .jobs,.os{grid-template-columns:1fr}
- nav .links a:not(:last-child){display:none}
- .drop.wide{display:none}
+@media (max-width:900px){
+  .hero,.uses,.steps{grid-template-columns:1fr}
+  .hero{padding-top:150px;gap:44px}
+  .hero .window{justify-self:center}
+  .answer{position:static}
 }
+@media (max-width:560px){.term .line{grid-template-columns:1fr}.term .run{margin-left:0}.term{font-size:.85rem}}
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="d" viewBox="0 0 24 32"><path d="M12 0C12 0 1 14 1 21a11 11 0 0 0 22 0C23 14 12 0 12 0z"/></symbol>
-</svg>
-
-<header class="pool">
+<header class="top header">
+  <canvas data-drips="0.022:190,0.075:70,0.19:46,0.34:40,0.505:215,0.556:105,0.69:34,0.83:52,0.955:265,0.987:120" data-base="66" aria-hidden="true"></canvas>
   <nav class="wrap">
-    <a class="logo" href="#"><svg aria-hidden="true"><use href="#d"/></svg>dab</a>
-    <div class="links"><a href="#does">What it does</a><a href="#speed">Speed</a><a href="#install">Install</a><a href="https://github.com/Hritik-Kumar-dev/dab">GitHub</a></div>
+    <a class="logo" href="index.html">dab</a>
+    <div><a href="#uses">What it's for</a><a href="use.html">Copy a command</a><a href="https://github.com/Hritik-Kumar-dev/dab">GitHub</a></div>
   </nav>
   <div class="wrap hero">
-    <div>
-      <h1>Drop a video in. Get what you need out.</h1>
-      <p>Cut it, shrink it, pull out the sound or make a GIF. A free app for your desktop or your terminal, with no commands to remember.</p>
-      <div class="buttons">
-        <a class="button solid" href="#install">Install dab</a>
-        <a class="button" href="https://github.com/Hritik-Kumar-dev/dab">View the code</a>
+    <div class="copy">
+      <h1>Video jobs without the command line.</h1>
+      <p class="lead">dab shrinks, cuts and converts video with a click. Free, open source, on your desktop or in your terminal.</p>
+      <div class="row">
+        <a class="btn red" href="use.html#install">Install dab</a>
+        <a class="btn" href="use.html">Copy a command</a>
       </div>
     </div>
-    <img class="shot" src="img/app.png" width="1320" height="1440" alt="The dab window with a video loaded, eight actions to choose from and a Make smaller button">
+    <div class="window"><img src="img/app.png" width="1320" height="1440" alt="The dab app with a video loaded and eight actions to choose from"></div>
   </div>
-
-  <svg class="drips" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
-    <path fill="#b50d2b" d="M0 0H1200V14C1180 14 1176 22 1174 40C1172 62 1150 62 1148 40C1146 20 1130 16 1100 16C1060 16 1060 30 1052 30C1042 30 1044 16 1010 16C970 16 968 24 966 66C964 100 934 100 932 66C930 28 920 18 880 18C820 18 810 10 740 12C700 13 702 46 688 46C674 46 678 14 640 14C560 14 540 24 470 18C440 16 438 30 436 78C434 112 404 112 402 78C400 30 392 16 350 16C300 16 296 24 290 36C284 52 266 50 264 34C262 18 240 12 200 14C150 16 140 20 122 22C108 24 112 88 94 88C76 88 82 22 60 18C40 14 20 14 0 14Z"/>
-  </svg>
-  <svg class="drop" style="left:7.3%" aria-hidden="true"><use href="#d"/></svg>
-  <svg class="drop wide" style="left:34.5%;animation-delay:1.7s" aria-hidden="true"><use href="#d"/></svg>
-  <svg class="drop wide" style="left:78.6%;animation-delay:3.1s" aria-hidden="true"><use href="#d"/></svg>
 </header>
 
 <main>
-<section id="does" class="wrap">
-  <h2>Eight jobs, one click each</h2>
-  <ul class="jobs">
-    <li><svg aria-hidden="true"><use href="#d"/></svg><div><strong>Make smaller</strong>Re-encode at a smaller size, and pick the quality.</div></li>
-    <li><svg aria-hidden="true"><use href="#d"/></svg><div><strong>Cut a clip</strong>Slide to a start and end. No quality lost.</div></li>
-    <li><svg aria-hidden="true"><use href="#d"/></svg><div><strong>Get audio</strong>Copy the sound out exactly as it is.</div></li>
-    <li><svg aria-hidden="true"><use href="#d"/></svg><div><strong>Get MP3 or WAV</strong>For players and editors that want those.</div></li>
-    <li><svg aria-hidden="true"><use href="#d"/></svg><div><strong>Change format</strong>Switch between MP4 and MKV.</div></li>
-    <li><svg aria-hidden="true"><use href="#d"/></svg><div><strong>Make a GIF</strong>Turn a short moment into a 480 px GIF.</div></li>
-    <li><svg aria-hidden="true"><use href="#d"/></svg><div><strong>Save a frame</strong>Keep one picture from the video.</div></li>
-    <li><svg aria-hidden="true"><use href="#d"/></svg><div><strong>Keep your original</strong>Results are saved beside it. Nothing is overwritten.</div></li>
-  </ul>
-</section>
-
-<section class="wrap split">
-  <img src="img/trim.png" width="1320" height="1440" loading="lazy" alt="Cutting a clip in dab with Start and End sliders">
-  <div>
-    <h2>Made for people who don't want to learn FFmpeg</h2>
-    <ul class="plain">
-      <li>Drag a file onto the window, or choose one.</li>
-      <li>See a preview, its length and its size.</li>
-      <li>Watch a progress bar, then open the result.</li>
-      <li>Prefer the keyboard? Type <code>dab</code> for the terminal version. It takes mouse clicks too.</li>
-      <li>Your files stay on your computer.</li>
-    </ul>
+<section id="uses" class="wrap">
+  <h2>When you'd reach for it</h2>
+  <div class="uses">
+    <ul id="whens"></ul>
+    <div class="answer" aria-live="polite">
+      <h3 id="u-job"></h3>
+      <p id="u-how"></p>
+      <div class="vs">Without dab, you'd type this</div>
+      <pre id="u-cmd"></pre>
+    </div>
   </div>
 </section>
 
-<div class="speed" id="speed">
-  <div class="wrap">
-    <h2>It picks the faster engine for each job</h2>
-    <p><a href="https://github.com/alecharmon/smear">smear</a>, by Alec Harmon, is a media tool written in the Blood language. It is much quicker than FFmpeg at some jobs and slower at others, so dab uses each where it wins.</p>
-    <table>
-      <thead><tr><th>Job</th><th>FFmpeg</th><th>smear</th></tr></thead>
-      <tbody>
-        <tr><td>Get audio</td><td>0.051 s</td><td class="win">0.004 s</td></tr>
-        <tr><td>Cut a clip</td><td>0.047 s</td><td class="win">0.011 s</td></tr>
-        <tr><td>MP4 to MKV</td><td>0.107 s</td><td class="win">0.028 s</td></tr>
-        <tr><td>Shrink to 480p</td><td class="win">4.5 s</td><td>7.9 s</td></tr>
-        <tr><td>Re-encode 1080p</td><td class="win">12.1 s</td><td>13.1 s</td></tr>
-      </tbody>
-    </table>
-    <small>Measured on one Linux PC with a generated 1-minute 1080p clip. Your files and machine will give different numbers. smear is optional and not available for Windows.</small>
+<section class="wrap">
+  <h2>Drop, click, done</h2>
+  <div class="steps">
+    <ol>
+      <li><button data-shot="welcome" aria-pressed="false"><strong>Drop your file</strong><span>Drag it onto the window, or choose it.</span></button></li>
+      <li><button data-shot="app" aria-pressed="true"><strong>Pick the job</strong><span>Big buttons, plain names, a preview of your video.</span></button></li>
+      <li><button data-shot="working" aria-pressed="false"><strong>Watch it work</strong><span>A progress bar, and a Cancel button.</span></button></li>
+      <li><button data-shot="done" aria-pressed="false"><strong>Open the result</strong><span>Saved next to your original, which stays untouched.</span></button></li>
+    </ol>
+    <div class="stage"><div class="window"><img id="shot" src="img/app.png" width="1320" height="1440" alt="dab: pick the job"></div></div>
   </div>
-</div>
+</section>
 
-<section id="install" class="wrap">
-  <h2>Install</h2>
-  <p style="margin-bottom:1.6rem">You need <a href="https://rustup.rs">Rust</a> and FFmpeg. There are no ready-made downloads yet.</p>
-  <pre class="clone">git clone https://github.com/Hritik-Kumar-dev/dab
-cd dab</pre>
-  <div class="os">
-    <div><h3>Linux</h3><pre>sudo apt install ffmpeg
-./install.sh</pre></div>
-    <div><h3>macOS</h3><pre>brew install ffmpeg
-./install.sh</pre></div>
-    <div><h3>Windows</h3><pre>winget install ffmpeg
-.\install.ps1</pre></div>
+<section class="wrap">
+  <h2>Or stay in your terminal</h2>
+  <p class="lead" style="margin-top:1.2rem">Type <code>dab</code>. Click with the mouse or use the arrow keys. Try it here.</p>
+  <div class="term">
+    <div class="bar"><i></i><i></i><i></i><span>dab</span></div>
+    <div class="body">
+      <div class="line"><span>File</span><span>holiday.mp4</span></div>
+      <div class="line"><span>Do</span><div class="choices" data-group="job"><button aria-pressed="true">Make smaller</button><button aria-pressed="false">Cut a clip</button><button aria-pressed="false">Get audio</button><button aria-pressed="false">Get MP3</button><button aria-pressed="false">Make GIF</button><button aria-pressed="false">Save a frame</button></div></div>
+      <button class="run" id="run">▶ Run</button>
+      <div class="out" id="out" aria-live="polite">Ready</div>
+    </div>
   </div>
-  <p style="margin-top:1.2rem">dab is developed on Linux. The macOS and Windows versions pass automated tests but haven't been tried by hand yet, so <a href="https://github.com/Hritik-Kumar-dev/dab/issues">tell us what breaks</a>.</p>
+  <p class="note">This is a demo in your browser. No files are read or converted.</p>
+</section>
+
+<section class="wrap end">
+  <h2>Stop searching for that FFmpeg command.</h2>
+  <p class="lead">Linux, macOS and Windows. Developed on Linux; the other two pass automated tests and still need people to try them.</p>
+  <div class="row">
+    <a class="btn red" href="use.html#install">Install dab</a>
+    <a class="btn" href="https://github.com/Hritik-Kumar-dev/dab">View the code</a>
+  </div>
 </section>
 </main>
 
-<footer>
-  <div class="wrap">
-    <p>dab is free and open source, under the MIT or Apache-2.0 licence.</p>
-    <p>It runs on <a href="https://ffmpeg.org">FFmpeg</a> and <a href="https://github.com/alecharmon/smear">smear</a>. It is an independent project, not affiliated with either.</p>
-  </div>
-</footer>
+<footer><div class="wrap">
+  <p>dab is free and open source, MIT or Apache-2.0. It runs on <a href="https://ffmpeg.org">FFmpeg</a> and <a href="https://github.com/alecharmon/smear">smear</a> by Alec Harmon, and is affiliated with neither.</p>
+  <p><a href="https://github.com/Hritik-Kumar-dev/dab/issues">Report a problem</a></p>
+</div></footer>
+
+<script src="blood.js"></script>
+<script>
+const uses = [
+  ['The file is too big to send', 'Make smaller', 'Pick a size and a quality. dab re-encodes a smaller copy.', 'ffmpeg -i video.mp4 -vf scale=-2:720 -c:v libx264 -crf 27 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart small.mp4'],
+  ['I only need one part of it', 'Cut a clip', 'Slide to the start and the end. Nothing is re-encoded, so it is quick and keeps its quality.', 'ffmpeg -ss 30 -i video.mp4 -t 15 -c copy clip.mp4'],
+  ['I want the lecture or the song as audio', 'Get audio', 'The sound is copied out exactly as it is. MP3 and WAV are one click too.', 'ffmpeg -i video.mp4 -vn -c:a copy audio.m4a'],
+  ['My player will not open this format', 'Change format', 'Switch between MKV and MP4 without re-encoding.', 'ffmpeg -i video.mkv -c copy video.mp4'],
+  ['I want to post that moment as a GIF', 'Make GIF', 'Choose a few seconds and get a 480 px GIF with good colours.', 'ffmpeg -ss 12 -t 3 -i video.mp4 -vf "fps=12,scale=min(480\\,iw):-2:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" anim.gif'],
+  ['I need a still picture from the video', 'Save a frame', 'Point at the moment and save it as a JPG.', 'ffmpeg -ss 42 -i video.mp4 -frames:v 1 -q:v 2 frame.jpg'],
+];
+const pressed = (all, one) => all.forEach(b => b.setAttribute('aria-pressed', b === one));
+const list = document.getElementById('whens');
+const show = (i) => {
+  const [, job, how, cmd] = uses[i];
+  document.getElementById('u-job').textContent = job;
+  document.getElementById('u-how').textContent = how;
+  document.getElementById('u-cmd').textContent = cmd;
+  pressed(list.querySelectorAll('button'), list.querySelectorAll('button')[i]);
+};
+uses.forEach(([when], i) => {
+  const b = document.createElement('button');
+  b.textContent = when;
+  b.onclick = b.onmouseenter = () => show(i);
+  list.appendChild(document.createElement('li')).appendChild(b);
+});
+show(0);
+
+const steps = document.querySelectorAll('[data-shot]');
+steps.forEach(b => b.onclick = () => {
+  pressed(steps, b);
+  const img = document.getElementById('shot');
+  img.src = `img/${b.dataset.shot}.png`;
+  img.alt = 'dab: ' + b.querySelector('strong').textContent;
+});
+
+const jobs = document.querySelectorAll('[data-group=job] button');
+const results = { 'Make smaller': 'holiday-small.mp4', 'Cut a clip': 'holiday-clip.mp4', 'Get audio': 'holiday-audio.m4a', 'Get MP3': 'holiday-audio.mp3', 'Make GIF': 'holiday-anim.gif', 'Save a frame': 'holiday-frame.jpg' };
+const out = document.getElementById('out');
+let job = 'Make smaller', timer;
+jobs.forEach(b => b.onclick = () => { clearInterval(timer); job = b.textContent; pressed(jobs, b); out.textContent = 'Ready'; });
+document.getElementById('run').onclick = () => {
+  clearInterval(timer);
+  let n = 0;
+  timer = setInterval(() => {
+    n += 1;
+    if (n <= 20) out.textContent = '█'.repeat(n) + '░'.repeat(20 - n) + ' ' + n * 5 + '%';
+    else { clearInterval(timer); out.textContent = '✓ All done! Saved ' + results[job]; }
+  }, 50);
+};
+</script>
 </body>
 </html>

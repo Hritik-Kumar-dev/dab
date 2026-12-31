@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copy an FFmpeg command, or install dab</title>
+<meta name="description" content="Pick a video job, copy the command and paste it in your terminal. Or install dab and click instead.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2C12 2 5 10.5 5 15a7 7 0 0 0 14 0c0-4.5-7-13-7-13z' fill='%23a90718'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.head{padding-top:170px;position:relative;z-index:1}
+.head .lead{margin-top:1.4rem}
+header nav{position:absolute;left:0;right:0;top:0}
+.maker{display:grid;grid-template-columns:.9fr 1.1fr;gap:48px;margin-top:56px;align-items:start}
+.maker>*{min-width:0}
+fieldset{border:0;margin-bottom:26px}
+legend,label{display:block;font-weight:600;margin-bottom:10px}
+input{font:400 1.05rem var(--display);width:100%;padding:13px 16px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink)}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:26px}
+.out{display:grid;gap:14px;position:sticky;top:24px}
+.out h3{margin-top:14px}
+.out p{color:var(--mute);font-size:.98rem}
+.os{display:grid;gap:22px;margin-top:40px}
+.os h3{margin-bottom:10px}
+table{width:100%;border-collapse:collapse;margin-top:32px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:14px 6px;border-bottom:1px solid var(--line)}
+td.win{color:var(--blood);font-weight:800}
+@media (max-width:900px){.maker{grid-template-columns:1fr}.out{position:static}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="top">
+  <canvas data-drips="0.03:120,0.3:30,0.62:44,0.79:34,0.9:175,0.965:75" data-base="60" aria-hidden="true"></canvas>
+  <nav class="wrap">
+    <a class="logo" href="index.html">dab</a>
+    <div><a href="index.html">The app</a><a href="#install">Install</a><a href="https://github.com/Hritik-Kumar-dev/dab">GitHub</a></div>
+  </nav>
+  <div class="wrap head">
+    <h1>Copy, paste, done.</h1>
+    <p class="lead">Pick a job and type your file's name. Paste the command into a terminal in the same folder as the file.</p>
+  </div>
+</header>
+
+<main>
+<div class="wrap maker">
+  <div>
+    <fieldset><legend>What do you want to do?</legend><div class="chips" id="jobs"></div></fieldset>
+    <fieldset><label for="file">File name</label><input id="file" value="video.mp4" spellcheck="false" autocomplete="off"></fieldset>
+    <div class="times">
+      <div data-for="trim gif thumb"><label for="start">Start (seconds)</label><input id="start" type="number" min="0" value="30"></div>
+      <div data-for="trim gif"><label for="length">Length (seconds)</label><input id="length" type="number" min="1" value="10"></div>
+    </div>
+    <fieldset data-for="compress"><legend>Size</legend><div class="chips" data-set="height"><button type="button" data-v="0" aria-pressed="false">Original</button><button type="button" data-v="1080" aria-pressed="false">1080p</button><button type="button" data-v="720" aria-pressed="true">720p</button><button type="button" data-v="480" aria-pressed="false">480p</button></div></fieldset>
+    <fieldset data-for="compress"><legend>Quality</legend><div class="chips" data-set="quality"><button type="button" data-v="small" aria-pressed="false">Smallest</button><button type="button" data-v="balanced" aria-pressed="true">Balanced</button><button type="button" data-v="good" aria-pressed="false">Best</button></div></fieldset>
+    <fieldset data-for="convert"><legend>To</legend><div class="chips" data-set="to"><button type="button" data-v="mp4" aria-pressed="true">MP4</button><button type="button" data-v="mkv" aria-pressed="false">MKV</button></div></fieldset>
+  </div>
+
+  <div class="out" aria-live="polite">
+    <h3 style="margin-top:0">With FFmpeg installed</h3>
+    <div class="code"><pre id="ff"></pre><button type="button" data-copy="ff">Copy</button></div>
+    <p id="hint"></p>
+    <h3>With dab installed</h3>
+    <div class="code"><pre id="dab"></pre><button type="button" data-copy="dab">Copy</button></div>
+    <p>dab picks the faster engine and finds a free file name for you.</p>
+  </div>
+</div>
+
+<section id="install" class="wrap">
+  <h2>Install dab</h2>
+  <p class="lead" style="margin-top:1.2rem">You need <a href="https://rustup.rs">Rust</a> first. There are no ready-made downloads yet.</p>
+  <div class="os">
+    <div><h3>Linux</h3><div class="code"><pre id="i-linux">sudo apt install ffmpeg
+git clone https://github.com/Hritik-Kumar-dev/dab
+cd dab
+./install.sh</pre><button type="button" data-copy="i-linux">Copy</button></div></div>
+    <div><h3>macOS</h3><div class="code"><pre id="i-mac">brew install ffmpeg
+git clone https://github.com/Hritik-Kumar-dev/dab
+cd dab
+./install.sh</pre><button type="button" data-copy="i-mac">Copy</button></div></div>
+    <div><h3>Windows (PowerShell)</h3><div class="code"><pre id="i-win">winget install ffmpeg
+git clone https://github.com/Hritik-Kumar-dev/dab
+cd dab
+.\install.ps1</pre><button type="button" data-copy="i-win">Copy</button></div></div>
+  </div>
+</section>
+
+<section class="wrap">
+  <h2>Why it has two engines</h2>
+  <p class="lead" style="margin-top:1.2rem">smear is much quicker than FFmpeg at copying jobs and slower at encoding, so dab uses each where it wins. smear is optional and not available on Windows.</p>
+  <table>
+    <thead><tr><th>Job</th><th>FFmpeg</th><th>smear</th></tr></thead>
+    <tbody>
+      <tr><td>Get audio</td><td>0.051 s</td><td class="win">0.004 s</td></tr>
+      <tr><td>Cut a clip</td><td>0.047 s</td><td class="win">0.011 s</td></tr>
+      <tr><td>MP4 to MKV</td><td>0.107 s</td><td class="win">0.028 s</td></tr>
+      <tr><td>Shrink to 480p</td><td class="win">4.5 s</td><td>7.9 s</td></tr>
+      <tr><td>Re-encode 1080p</td><td class="win">12.1 s</td><td>13.1 s</td></tr>
+    </tbody>
+  </table>
+  <p style="margin-top:14px;color:var(--mute);font-size:.95rem">One Linux PC, a generated 1-minute 1080p clip. Your numbers will differ.</p>
+</section>
+</main>
+
+<footer><div class="wrap">
+  <p>dab is free and open source, MIT or Apache-2.0. It runs on <a href="https://ffmpeg.org">FFmpeg</a> and <a href="https://github.com/alecharmon/smear">smear</a> by Alec Harmon, and is affiliated with neither.</p>
+  <p><a href="https://github.com/Hritik-Kumar-dev/dab/issues">Report a problem</a></p>
+</div></footer>
+
+<script src="blood.js"></script>
+<script src="commands.js"></script>
+</body>
+</html>

@@ -60,8 +60,8 @@ void main(){
   float alpha=clamp(.5-d*dpr*.8,0.,1.);
   float shadow=0.;
   if(alpha<1.){
-    float s=scene(p-vec2(5.,11.));
-    shadow=.34*(1.-smoothstep(-8.,17.,s));
+    float s=scene(p-vec2(2.,6.));
+    shadow=.26*(1.-smoothstep(-8.,30.,s));   // a red glow on the dark page
   }
   vec3 col=vec3(0.);
   if(alpha>0.){
@@ -71,7 +71,7 @@ void main(){
     vec3 n=normalize(vec3(-hx/(2.*e),-hy/(2.*e),1.));
     float thick=clamp(-d/17.,0.,1.);
     // absorption: thin blood is bright, deep blood is nearly black red
-    vec3 body=mix(vec3(.74,.018,.028),vec3(.30,.0,.012),smoothstep(0.,1.,thick));
+    vec3 body=mix(vec3(.86,.022,.036),vec3(.33,.0,.014),smoothstep(0.,1.,thick));
     body*=.93+.14*noise(p*vec2(.008,.014)-vec2(0.,time*.07));
     vec3 key=normalize(vec3(-.5,-.62,.6));
     float diff=max(dot(n,key),0.);
@@ -90,7 +90,7 @@ void main(){
     col*=1.-.34*smoothstep(.55,1.,1.-n.z)*(1.-diff);
   }
   float a=alpha+shadow*(1.-alpha);
-  vec3 out3=col*alpha+vec3(.16,.0,.02)*shadow*(1.-alpha);
+  vec3 out3=col*alpha+vec3(.62,.0,.06)*shadow*(1.-alpha);
   out3+=(hash(p+time)-.5)/255.*a;
   gl_FragColor=vec4(out3,a);
 }`;

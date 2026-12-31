@@ -360,7 +360,16 @@ fn main_loop(term: &mut DefaultTerminal, app: &mut App) -> std::io::Result<()> {
     loop {
         if let Some(result) = app.running.as_mut().and_then(Running::poll) {
             app.running = None;
-            app.message = result.map(|d| format!("✓ All done! Saved {}", d.summary()));
+            // Only the name: a long folder would push the rest out of sight.
+            app.message = result.map(|d| {
+                let name = d.output.file_name().unwrap_or_default().to_string_lossy();
+                format!(
+                    "✓ All done! Saved {name} ({}) next to your file, in {:.2}s with {}",
+                    job::human(d.bytes),
+                    d.seconds,
+                    d.engine
+                )
+            });
         }
         term.draw(|f| app.draw(f))?;
         if !event::poll(Duration::from_millis(if app.running.is_some() { 50 } else { 500 }))? {

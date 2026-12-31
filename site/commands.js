@@ -45,7 +45,7 @@ function commands(o) {
   return { ffmpeg: `ffmpeg -n ${ff}`, dab };
 }
 
-if (typeof document !== 'undefined') {
+if (typeof document !== 'undefined' && document.getElementById('jobs')) {
   const jobs = [['compress', 'Make smaller'], ['trim', 'Cut a clip'], ['audio', 'Get audio'], ['mp3', 'Get MP3'], ['wav', 'Get WAV'], ['convert', 'Change format'], ['gif', 'Make GIF'], ['thumb', 'Save a frame']];
   const state = { job: 'compress', height: '720', quality: 'balanced', to: 'mp4' };
   const $ = (id) => document.getElementById(id);
@@ -71,6 +71,6 @@ if (typeof document !== 'undefined') {
     (b.onclick = () => { state[box.dataset.set] = b.dataset.v; press(box, b); render(); })));
   ['file', 'start', 'length'].forEach((id) => $(id).addEventListener('input', render));
   render();
-} else {
+} else if (typeof module !== 'undefined') {
   module.exports = commands;
 }

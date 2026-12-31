@@ -625,4 +625,103 @@ mod tests {
         shot(&mut h, "5-done.png");
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
+
+    /// Records a whole job, frame by frame, for the website (see scripts/record.py).
+    /// DAB_CLIP is the video to use and DAB_FRAMES the folder to write to.
+    #[test]
+    #[ignore]
+    fn record() {
+        let out = PathBuf::from(std::env::var_os("DAB_FRAMES").expect("set DAB_FRAMES"));
+        let clip = PathBuf::from(std::env::var_os("DAB_CLIP").expect("set DAB_CLIP"));
+        let mut h = Harness::builder()
+            .with_size(SIZE)
+            .with_pixels_per_point(1.5)
+            .with_step_dt(1.0 / 30.0)
+            .with_render_cursor(false)
+            .build_eframe(|cc| {
+                theme::install(&cc.egui_ctx);
+                App::default()
+            });
+        h.run_steps(3);
+
+        let mut log = String::new();
+        let mut frames = 0;
+        let mut at = egui::pos2(600.0, 690.0);
+        // One frame: the picture, and where the pointer is in it.
+        let mut frame = |h: &mut Harness<'static, App>, at: egui::Pos2, carrying: bool, chapter: u8| {
+            h.step();
+            h.render()
+                .unwrap()
+                .save(out.join(format!("raw-{frames:04}.png")))
+                .unwrap();
+            log += &format!("{},{},{},{}\n", at.x * 1.5, at.y * 1.5, u8::from(carrying), chapter);
+            frames += 1;
+            std::thread::sleep(Duration::from_millis(33));
+        };
+        macro_rules! glide {
+            ($to:expr, $carry:expr, $chapter:expr) => {{
+                let (from, to): (egui::Pos2, egui::Pos2) = (at, $to);
+                for n in 1..=22 {
+                    let t = n as f32 / 22.0;
+                    at = from + (to - from) * (t * t * (3.0 - 2.0 * t));
+                    h.hover_at(at);
+                    frame(&mut h, at, $carry, $chapter);
+                }
+            }};
+        }
+        macro_rules! hold {
+            ($count:expr, $chapter:expr) => {
+                for _ in 0..$count {
+                    frame(&mut h, at, false, $chapter);
+                }
+            };
+        }
+        macro_rules! click {
+            ($to:expr, $chapter:expr) => {{
+                glide!($to, false, $chapter);
+                hold!(6, $chapter);
+                h.drag_at(at);
+                hold!(3, $chapter);
+                h.event(egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::NONE,
+                });
+                hold!(8, $chapter);
+            }};
+        }
+
+        hold!(20, 0);
+        glide!(egui::pos2(330.0, 330.0), true, 0);
+        for _ in 0..12 {
+            frame(&mut h, at, true, 0);
+        }
+        h.state_mut().open(clip);
+        for _ in 0..300 {
+            hold!(1, 1);
+            if h.state().preview.is_some() {
+                break;
+            }
+        }
+        hold!(25, 1);
+        let to = h.get_by_label("480p").rect().center();
+        click!(to, 1);
+        let to = h.get_by_label("Smallest").rect().center();
+        click!(to, 1);
+        let to = h.get_all_by_label("Make smaller").next().unwrap().rect().center();
+        click!(to, 2);
+        for _ in 0..900 {
+            if h.state().done.is_some() {
+                break;
+            }
+            hold!(1, 2);
+        }
+        assert!(h.state().done.is_some(), "{}", h.state().error);
+        hold!(20, 3);
+        let to = h.get_by_label("Open file").rect().center();
+        glide!(to, false, 3);
+        hold!(45, 3);
+        std::fs::write(out.join("pointer.csv"), log).unwrap();
+    }
 }

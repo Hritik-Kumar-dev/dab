@@ -15,3 +15,5 @@ Rules:
 - Change the engine choice in `plan` only after timing both engines on the same input, and update the README table.
 
 To look at the window without opening it: `DAB_SHOTS=/some/folder cargo test screenshots -- --ignored`.
+
+The website is in `site/`. Re-record its videos after changing either app: `python3 scripts/record.py` (needs `pillow` and `pyte`).

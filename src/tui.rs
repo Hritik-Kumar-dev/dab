@@ -64,7 +64,7 @@ fn rows(task: Task) -> Vec<Row> {
 
 /// Completes a path as a shell does, up to where the names differ.
 fn complete(typed: &str) -> Option<String> {
-    let cut = typed.rfind('/').map(|i| i + 1).unwrap_or(0);
+    let cut = typed.rfind(std::path::is_separator).map(|i| i + 1).unwrap_or(0);
     let (dir, part) = typed.split_at(cut);
     let folder = if dir.is_empty() {
         PathBuf::from(".")

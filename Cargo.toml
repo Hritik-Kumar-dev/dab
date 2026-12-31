@@ -7,11 +7,19 @@ license = "MIT OR Apache-2.0"
 [dependencies]
 crossterm = "0.29.0"
 eframe = "0.38.1"
-libc = "0.2.192"
+open = "5"
 ratatui = "0.30.2"
 rfd = "0.18.0"
-winit = { version = "0.30.13", default-features = false, features = ["x11", "wayland", "rwh_06"] }
 
 [dev-dependencies]
 egui_kittest = { version = "0.38.1", features = ["eframe", "wgpu"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2.192"
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+winit = { version = "0.30.13", default-features = false, features = ["x11", "wayland", "rwh_06"] }
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Console"] }

@@ -24,6 +24,8 @@ pub fn install(ctx: &egui::Context) {
         "/usr/share/fonts/truetype/ubuntu/Ubuntu[wdth,wght].ttf",
         "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/System/Library/Fonts/SFNS.ttf",
+        "C:\\Windows\\Fonts\\segoeui.ttf",
     ];
     if let Some(bytes) = system.iter().find_map(|p| std::fs::read(p).ok()) {
         let mut fonts = egui::FontDefinitions::default();

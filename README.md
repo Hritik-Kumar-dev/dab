@@ -5,10 +5,16 @@ It runs [smear](https://github.com/alecharmon/smear) and FFmpeg, using whichever
 
 ## Install
 
-Needs Linux, `ffmpeg` and Rust. smear is optional (without it everything runs on FFmpeg);
-its own install steps are in its README.
+Needs [Rust](https://rustup.rs) and FFmpeg.
 
-    ./install.sh
+| System | FFmpeg | Install dab |
+| --- | --- | --- |
+| Linux | `sudo apt install ffmpeg` | `./install.sh` |
+| macOS | `brew install ffmpeg` | `./install.sh` (adds dab to `~/Applications`) |
+| Windows | `winget install ffmpeg` | `.\install.ps1` in PowerShell (adds dab to the Start menu) |
+
+smear is optional, for Linux and Apple silicon Macs; its own README has the install steps.
+Without it, and on Windows, everything runs on FFmpeg. The speed comparison behind the engine choice was measured on Linux.
 
 ## Use
 

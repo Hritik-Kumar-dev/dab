@@ -3,7 +3,6 @@
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read};
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
@@ -154,15 +153,31 @@ pub struct Plan {
     pub span: f64,
 }
 
+/// A command that opens no console window of its own on Windows.
+fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    #[allow(unused_mut)]
+    let mut c = Command::new(program);
+    #[cfg(windows)]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        std::os::windows::process::CommandExt::creation_flags(&mut c, CREATE_NO_WINDOW);
+    }
+    c
+}
+
 fn find(env: &str, name: &str) -> Option<PathBuf> {
     if let Some(p) = std::env::var_os(env) {
         return Some(p.into());
     }
     let path = std::env::var_os("PATH").unwrap_or_default();
-    let home = std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/bin"));
+    // An app started from the Finder or a menu gets a short PATH, so look in the usual places too.
+    let home = std::env::home_dir().map(|h| h.join(".local/bin"));
+    let usual = ["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from);
+    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
     std::env::split_paths(&path)
         .chain(home)
-        .map(|d| d.join(name))
+        .chain(usual)
+        .map(|d| d.join(&file))
         .find(|p| p.is_file())
 }
 
@@ -175,13 +190,13 @@ pub fn clean_path(s: &str) -> PathBuf {
     let mut s = s.trim().to_string();
     if s.len() >= 2 && (s.starts_with('\'') && s.ends_with('\'') || s.starts_with('"') && s.ends_with('"')) {
         s = s[1..s.len() - 1].replace("'\\''", "'");
-    } else if !Path::new(&s).exists() {
+    } else if cfg!(unix) && !Path::new(&s).exists() {
         s = s.replace("\\ ", " ");
     }
     if let Some(rest) = s.strip_prefix("~/")
-        && let Some(home) = std::env::var_os("HOME")
+        && let Some(home) = std::env::home_dir()
     {
-        return PathBuf::from(home).join(rest);
+        return home.join(rest);
     }
     PathBuf::from(s)
 }
@@ -193,7 +208,7 @@ pub fn probe(input: &Path) -> Result<Info, String> {
     let probe = find("DAB_SMEAR_PROBE", "smear-probe")
         .or_else(|| find("DAB_FFPROBE", "ffprobe"))
         .ok_or("Install ffmpeg (ffprobe was not found)")?;
-    let out = Command::new(probe)
+    let out = command(probe)
         .args([
             "-v",
             "error",
@@ -450,14 +465,23 @@ pub struct Running {
 }
 
 pub fn start(plan: Plan) -> Result<Running, String> {
-    let mut child = Command::new(&plan.program)
+    let mut command = command(&plan.program);
+    // smear hands some jobs to ffmpeg, which may not be on its PATH.
+    if plan.smear
+        && std::env::var_os("SMEAR_FFMPEG").is_none()
+        && let Some(ffmpeg) = find("DAB_FFMPEG", "ffmpeg")
+    {
+        command.env("SMEAR_FFMPEG", ffmpeg);
+    }
+    // Its own group, so that cancelling also stops the helpers it starts.
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    let mut child = command
         .args(&plan.args)
         .env("SMEAR_SAY", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        // Its own group, so that cancelling also stops the helpers it starts.
-        .process_group(0)
         .spawn()
         .map_err(|e| format!("Could not start: {e}"))?;
     let (send, progress) = mpsc::channel();
@@ -540,7 +564,13 @@ impl Running {
             return;
         }
         // SAFETY: the child is not yet reaped, so its group id is still ours.
-        unsafe { libc::kill(-(self.child.id() as i32), libc::SIGKILL) };
+        #[cfg(unix)]
+        unsafe {
+            libc::kill(-(self.child.id() as i32), libc::SIGKILL)
+        };
+        // smear does not run on Windows, and ffmpeg starts no helpers.
+        #[cfg(not(unix))]
+        let _ = self.child.kill();
         let _ = self.child.wait();
         let _ = std::fs::remove_file(&self.output);
         self.finished = true;
@@ -580,7 +610,7 @@ pub const PREVIEW: [usize; 2] = [256, 144];
 pub fn preview(input: &Path, duration: f64) -> Option<Vec<u8>> {
     let [w, h] = PREVIEW;
     let filter = format!("scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}");
-    let out = Command::new(find("DAB_FFMPEG", "ffmpeg")?)
+    let out = command(find("DAB_FFMPEG", "ffmpeg")?)
         .args([
             "-nostdin",
             "-v",
@@ -610,6 +640,74 @@ pub fn preview(input: &Path, duration: f64) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn wait(mut job: Running) -> Result<Done, String> {
+        loop {
+            if let Some(result) = job.poll() {
+                return result;
+            }
+            thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+
+    /// Every action on a real file, then a cancel. Skipped without ffmpeg, except on CI.
+    #[test]
+    fn runs_every_action() {
+        let dir = std::env::temp_dir().join(format!("dab run {}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let input = dir.join("it's 100%.mp4");
+        let made = find("DAB_FFMPEG", "ffmpeg").is_some_and(|ffmpeg| {
+            command(ffmpeg)
+                .args([
+                    "-v",
+                    "error",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "testsrc2=size=640x360:rate=30",
+                    "-f",
+                    "lavfi",
+                ])
+                .args(["-i", "sine", "-t", "4", "-pix_fmt", "yuv420p", "-c:a", "aac"])
+                .arg(&input)
+                .status()
+                .is_ok_and(|s| s.success())
+        });
+        if !made {
+            assert!(std::env::var_os("CI").is_none(), "CI needs ffmpeg");
+            return;
+        }
+        let info = probe(&input).unwrap();
+        let spec = Spec {
+            input: input.to_string_lossy().into_owned(),
+            start: "1".into(),
+            end: "3".into(),
+            ..Spec::default()
+        };
+        for task in Task::ALL {
+            let plan = plan(&Spec { task, ..spec.clone() }, &info).unwrap();
+            let done = start(plan)
+                .and_then(wait)
+                .unwrap_or_else(|e| panic!("{}: {e}", task.id()));
+            assert!(done.bytes > 0, "{}", task.id());
+        }
+        assert_eq!(
+            preview(&input, info.duration).map(|p| p.len()),
+            Some(PREVIEW[0] * PREVIEW[1] * 4)
+        );
+        let plan = plan(
+            &Spec {
+                task: Task::Compress,
+                ..spec
+            },
+            &info,
+        )
+        .unwrap();
+        let output = plan.output.clone();
+        start(plan).unwrap().cancel();
+        assert!(!output.exists(), "cancel leaves nothing behind");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn times() {

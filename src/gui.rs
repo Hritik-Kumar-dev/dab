@@ -407,12 +407,10 @@ impl App {
                 }
             });
         });
-        if let Some(target) = open {
-            match std::process::Command::new("xdg-open").arg(target).spawn() {
-                // Waited for elsewhere so that it does not linger as a zombie.
-                Ok(mut child) => drop(std::thread::spawn(move || child.wait())),
-                Err(e) => self.error = format!("Could not open it: {e}"),
-            }
+        if let Some(target) = open
+            && let Err(e) = open::that_detached(target)
+        {
+            self.error = format!("Could not open it: {e}");
         }
         if again {
             self.done = None;
@@ -479,9 +477,24 @@ impl eframe::App for App {
     }
 }
 
+/// Started from a shortcut, Windows gives the program a console that nobody needs.
+#[cfg(windows)]
+fn close_own_console() {
+    use windows_sys::Win32::System::Console::{FreeConsole, GetConsoleProcessList};
+    let mut ids = [0u32; 2];
+    // SAFETY: the buffer and its length match, and FreeConsole takes nothing.
+    unsafe {
+        // Only when this program is alone in it, so a terminal keeps its console.
+        if GetConsoleProcessList(ids.as_mut_ptr(), ids.len() as u32) == 1 {
+            FreeConsole();
+        }
+    }
+}
+
 const SIZE: [f32; 2] = [660.0, 720.0];
 
 pub fn run(input: Option<String>) -> eframe::Result {
+    #[allow(unused_mut)]
     let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(SIZE)
@@ -490,12 +503,15 @@ pub fn run(input: Option<String>) -> eframe::Result {
         ..Default::default()
     };
     // winit cannot receive dropped files on Wayland, so use XWayland when there is one.
+    #[cfg(all(unix, not(target_os = "macos")))]
     if std::env::var_os("DISPLAY").is_some() {
         options.event_loop_builder = Some(Box::new(|b| {
             use winit::platform::x11::EventLoopBuilderExtX11;
             b.with_x11();
         }));
     }
+    #[cfg(windows)]
+    close_own_console();
     eframe::run_native(
         "dab",
         options,
@@ -537,7 +553,9 @@ mod tests {
             .args(["-i", "sine", "-t", "3", "-pix_fmt", "yuv420p", "-c:a", "aac"])
             .arg(&path)
             .status();
-        made.is_ok_and(|s| s.success()).then_some(path)
+        let made = made.is_ok_and(|s| s.success());
+        assert!(made || std::env::var_os("CI").is_none(), "CI needs ffmpeg");
+        made.then_some(path)
     }
 
     fn harness(file: Option<&Path>) -> Harness<'static, App> {

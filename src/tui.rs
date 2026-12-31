@@ -4,10 +4,11 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use ratatui::crossterm::event::{
-    self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyCode, KeyEventKind, KeyModifiers,
+    self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture, Event, KeyCode,
+    KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
 };
 use ratatui::crossterm::execute;
-use ratatui::layout::{Constraint, Layout};
+use ratatui::layout::{Constraint, Layout, Margin, Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Gauge, Paragraph, Wrap};
@@ -15,7 +16,7 @@ use ratatui::{DefaultTerminal, Frame};
 
 use crate::job::{self, HEIGHTS, Quality, Running, Spec, Task};
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum Row {
     File,
     Action,
@@ -26,11 +27,23 @@ enum Row {
     Format,
 }
 
+/// What a click on a part of the screen means.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Hit {
+    Focus(Row),
+    /// The nth choice of a row.
+    Pick(Row, usize),
+    /// The Run button, or Cancel while a job runs.
+    Button,
+}
+
 struct App {
     spec: Spec,
     row: Row,
     running: Option<Running>,
     message: Result<String, String>,
+    /// Where the clickable things were last drawn.
+    hits: Vec<(Rect, Hit)>,
 }
 
 fn rows(task: Task) -> Vec<Row> {
@@ -117,8 +130,7 @@ impl App {
         }
         if self.running.is_some() {
             if code == KeyCode::Esc {
-                self.running = None; // dropping it cancels
-                self.message = Err("Cancelled".into());
+                self.cancel();
             }
             return true;
         }
@@ -164,55 +176,148 @@ impl App {
         true
     }
 
-    fn draw(&self, f: &mut Frame) {
+    /// The choices of a row and which of them is on.
+    fn choices(&self, row: Row) -> (Vec<String>, usize) {
+        let at = |found: Option<usize>| found.unwrap_or(0);
+        match row {
+            Row::Action => (
+                Task::ALL.iter().map(|t| t.label().to_string()).collect(),
+                at(Task::ALL.iter().position(|t| *t == self.spec.task)),
+            ),
+            Row::Height => (
+                HEIGHTS
+                    .iter()
+                    .map(|h| h.map_or("Original".into(), |h| format!("{h}p")))
+                    .collect(),
+                at(HEIGHTS.iter().position(|h| *h == self.spec.height)),
+            ),
+            Row::Quality => (
+                Quality::ALL.iter().map(|q| q.id().to_string()).collect(),
+                at(Quality::ALL.iter().position(|q| *q == self.spec.quality)),
+            ),
+            Row::Format => (vec!["mp4".into(), "mkv".into()], usize::from(self.spec.to == "mkv")),
+            _ => (Vec::new(), 0),
+        }
+    }
+
+    fn pick(&mut self, row: Row, n: usize) {
+        match row {
+            Row::Action => self.spec.task = Task::ALL[n],
+            Row::Height => self.spec.height = HEIGHTS[n],
+            Row::Quality => self.spec.quality = Quality::ALL[n],
+            Row::Format => self.spec.to = ["mp4", "mkv"][n],
+            _ => {}
+        }
+    }
+
+    fn click(&mut self, x: u16, y: u16) {
+        let Some(&(_, hit)) = self.hits.iter().find(|(r, _)| r.contains(Position::new(x, y))) else {
+            return;
+        };
+        match hit {
+            Hit::Button if self.running.is_some() => self.cancel(),
+            Hit::Button => self.run(),
+            _ if self.running.is_some() => {}
+            Hit::Focus(row) => self.row = row,
+            Hit::Pick(row, n) => {
+                self.row = row;
+                self.pick(row, n);
+            }
+        }
+    }
+
+    fn cancel(&mut self) {
+        self.running = None; // dropping it cancels
+        self.message = Err("Cancelled".into());
+    }
+
+    fn draw(&mut self, f: &mut Frame) {
         let [body, status, help] =
-            Layout::vertical([Constraint::Min(9), Constraint::Length(4), Constraint::Length(1)]).areas(f.area());
-        let lines: Vec<Line> = rows(self.spec.task)
-            .into_iter()
-            .map(|row| {
-                let on = row == self.row;
-                let (name, value) = match row {
-                    Row::File if self.spec.input.is_empty() => ("File", "drop a file here, or type a path".into()),
-                    Row::File => ("File", self.spec.input.clone()),
-                    Row::Action => ("Do", format!("‹ {} ›", self.spec.task.label())),
-                    Row::Start => ("Start", self.spec.start.clone()),
-                    Row::End => ("End", self.spec.end.clone()),
-                    Row::Height => (
-                        "Height",
-                        format!("‹ {} ›", self.spec.height.map_or("same".into(), |h| format!("{h}p"))),
-                    ),
-                    Row::Quality => ("Quality", format!("‹ {} ›", self.spec.quality.id())),
-                    Row::Format => ("To", format!("‹ {} ›", self.spec.to)),
+            Layout::vertical([Constraint::Min(14), Constraint::Length(4), Constraint::Length(1)]).areas(f.area());
+        f.render_widget(Block::bordered().title(" dab "), body);
+        self.hits.clear();
+        let inner = body.inner(Margin::new(1, 1));
+        let dim = Style::new().add_modifier(Modifier::DIM);
+        let button = Style::new()
+            .fg(Color::Black)
+            .bg(Color::Green)
+            .add_modifier(Modifier::BOLD);
+        let mut y = inner.y;
+        // One line of text, cut off at the edge of the box.
+        let put = |f: &mut Frame, x: u16, y: u16, text: Line| {
+            let area = Rect::new(x, y, (text.width() as u16).min(inner.right().saturating_sub(x)), 1);
+            let area = area.intersection(inner);
+            f.render_widget(text, area);
+            area
+        };
+        for row in rows(self.spec.task) {
+            let on = row == self.row;
+            let style = if on {
+                Style::new().fg(Color::Green).add_modifier(Modifier::BOLD)
+            } else {
+                Style::new()
+            };
+            let name = match row {
+                Row::File => "File",
+                Row::Action => "Do",
+                Row::Start => "Start",
+                Row::End => "End",
+                Row::Height => "Size",
+                Row::Quality => "Quality",
+                Row::Format => "To",
+            };
+            let label = format!("{} {name:<9}", if on { "▶" } else { " " });
+            put(f, inner.x, y, Line::styled(label, style));
+            let left = inner.x + 12;
+            let (choices, chosen) = self.choices(row);
+            if choices.is_empty() {
+                let (value, look) = match row {
+                    Row::File if self.spec.input.is_empty() => ("drop a file here, or type a path".to_string(), dim),
+                    Row::File => (self.spec.input.clone(), style),
+                    Row::Start => (self.spec.start.clone(), style),
+                    _ => (self.spec.end.clone(), style),
                 };
-                let mut style = Style::new();
-                if on {
-                    style = style.fg(Color::Green).add_modifier(Modifier::BOLD);
+                let cursor = if on { "▏" } else { "" };
+                put(
+                    f,
+                    left,
+                    y,
+                    Line::from(vec![Span::styled(value, look), Span::styled(cursor, style)]),
+                );
+                let whole = Rect::new(inner.x, y, inner.width, 1).intersection(inner);
+                self.hits.push((whole, Hit::Focus(row)));
+                y += 2;
+                continue;
+            }
+            // Chips that wrap onto the next line when the terminal is narrow.
+            let mut x = left;
+            for (n, choice) in choices.iter().enumerate() {
+                let text = format!(" {choice} ");
+                let width = text.chars().count() as u16;
+                if x > left && x + width > inner.right() {
+                    x = left;
+                    y += 1;
                 }
-                let cursor = if on && matches!(row, Row::File | Row::Start | Row::End) {
-                    "▏"
+                let look = if n == chosen {
+                    button
                 } else {
-                    ""
+                    Style::new().bg(Color::DarkGray).fg(Color::White)
                 };
-                let value_style = if row == Row::File && self.spec.input.is_empty() {
-                    style.add_modifier(Modifier::DIM)
-                } else {
-                    style
-                };
-                Line::from(vec![
-                    Span::styled(format!("{} {name:<9}", if on { "▶" } else { " " }), style),
-                    Span::styled(value, value_style),
-                    Span::styled(cursor, style),
-                ])
-            })
-            .chain([
-                Line::raw(""),
-                Line::styled(
-                    format!("  {}", self.spec.task.about()),
-                    Style::new().add_modifier(Modifier::DIM),
-                ),
-            ])
-            .collect();
-        f.render_widget(Paragraph::new(lines).block(Block::bordered().title(" dab ")), body);
+                let area = put(f, x, y, Line::styled(text, look));
+                self.hits.push((area, Hit::Pick(row, n)));
+                x += width + 1;
+            }
+            y += 2;
+        }
+        put(f, inner.x + 2, y, Line::styled(self.spec.task.about(), dim));
+        y += 2;
+        let text = if self.running.is_some() {
+            "   ■ Cancel   "
+        } else {
+            "   ▶ Run   "
+        };
+        let area = put(f, inner.x + 2, y, Line::styled(text, button));
+        self.hits.push((area, Hit::Button));
 
         match &self.running {
             Some(r) => {
@@ -242,7 +347,7 @@ impl App {
         let keys = if self.running.is_some() {
             "esc cancel"
         } else {
-            "↑↓ move   ←→ change   tab complete path   enter run   ctrl+u clear   esc quit"
+            "click or ↑↓ ←→   tab complete path   enter run   ctrl+u clear   esc quit"
         };
         f.render_widget(
             Paragraph::new(keys).style(Style::new().add_modifier(Modifier::DIM)),
@@ -255,7 +360,7 @@ fn main_loop(term: &mut DefaultTerminal, app: &mut App) -> std::io::Result<()> {
     loop {
         if let Some(result) = app.running.as_mut().and_then(Running::poll) {
             app.running = None;
-            app.message = result.map(|d| format!("Saved {}", d.summary()));
+            app.message = result.map(|d| format!("✓ All done! Saved {}", d.summary()));
         }
         term.draw(|f| app.draw(f))?;
         if !event::poll(Duration::from_millis(if app.running.is_some() { 50 } else { 500 }))? {
@@ -267,6 +372,7 @@ fn main_loop(term: &mut DefaultTerminal, app: &mut App) -> std::io::Result<()> {
                     return Ok(());
                 }
             }
+            Event::Mouse(m) if m.kind == MouseEventKind::Down(MouseButton::Left) => app.click(m.column, m.row),
             // Dropping a file on a terminal pastes its path.
             Event::Paste(s) if app.running.is_none() => {
                 if matches!(app.row, Row::Start | Row::End) {
@@ -289,15 +395,50 @@ pub fn run(input: Option<String>) -> std::io::Result<()> {
         row: Row::File,
         running: None,
         message: Ok("Ready".into()),
+        hits: Vec::new(),
     };
     if let Some(i) = input {
         app.spec.input = i;
         app.row = Row::Action;
     }
     let mut term = ratatui::init();
-    let _ = execute!(std::io::stdout(), EnableBracketedPaste);
+    let _ = execute!(std::io::stdout(), EnableBracketedPaste, EnableMouseCapture);
     let result = main_loop(&mut term, &mut app);
-    let _ = execute!(std::io::stdout(), DisableBracketedPaste);
+    let _ = execute!(std::io::stdout(), DisableBracketedPaste, DisableMouseCapture);
     ratatui::restore();
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+
+    use super::*;
+
+    #[test]
+    fn clicks_pick_what_is_drawn() {
+        for width in [60, 120] {
+            let mut app = App {
+                spec: Spec::default(),
+                row: Row::File,
+                running: None,
+                message: Ok(String::new()),
+                hits: Vec::new(),
+            };
+            let mut term = Terminal::new(TestBackend::new(width, 28)).unwrap();
+            let mut click = |app: &mut App, want: Hit| {
+                term.draw(|f| app.draw(f)).unwrap();
+                let (area, _) = *app.hits.iter().find(|(_, h)| *h == want).expect("drawn");
+                app.click(area.x + 1, area.y);
+            };
+            click(&mut app, Hit::Pick(Row::Action, 7));
+            assert_eq!(app.spec.task, Task::Thumb);
+            click(&mut app, Hit::Pick(Row::Action, 0));
+            click(&mut app, Hit::Pick(Row::Quality, 2));
+            assert_eq!(app.spec.quality, Quality::Good);
+            click(&mut app, Hit::Button);
+            assert!(app.message.is_err(), "no file yet");
+        }
+    }
 }

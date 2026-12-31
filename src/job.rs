@@ -573,6 +573,40 @@ impl Done {
     }
 }
 
+/// Size of the preview picture, in pixels.
+pub const PREVIEW: [usize; 2] = [256, 144];
+
+/// One frame of the video as RGBA, for a preview.
+pub fn preview(input: &Path, duration: f64) -> Option<Vec<u8>> {
+    let [w, h] = PREVIEW;
+    let filter = format!("scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}");
+    let out = Command::new(find("DAB_FFMPEG", "ffmpeg")?)
+        .args([
+            "-nostdin",
+            "-v",
+            "error",
+            "-ss",
+            &(duration * 0.1).max(0.0).to_string(),
+            "-i",
+        ])
+        .arg(std::path::absolute(input).ok()?)
+        .args([
+            "-frames:v",
+            "1",
+            "-vf",
+            &filter,
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgba",
+            "-",
+        ])
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    (out.stdout.len() == w * h * 4).then_some(out.stdout)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,5 +1,6 @@
 mod gui;
 mod job;
+mod theme;
 mod tui;
 
 use std::io::Write;

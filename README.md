@@ -13,7 +13,7 @@ its own install steps are in its README.
 ## Use
 
     dab                       # terminal app (drop a file onto the terminal)
-    dab gui                   # desktop window
+    dab gui                   # desktop window (also in the app menu)
     dab audio talk.mp4
     dab trim talk.mp4 --start 1:30 --end 2:00
     dab compress talk.mp4 --height 720 --quality small
